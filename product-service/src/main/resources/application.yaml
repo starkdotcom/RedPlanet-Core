@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: product-service
+  mongodb:
+      # Format: mongodb://username:password@host:port/database
+    uri:
+      #local config
+      mongodb://localhost:27017/redplanet?authSource=admin
+
+      #Docker config
+#    uri: mongodb://root:miracle@mongo-db:27017/redplanet?authSource=admin
+#      uri: mongodb://mongo-db:27017/redplanet?authSource=admin
+server:
+  port: 8083
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30

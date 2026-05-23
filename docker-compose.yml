@@ -1,0 +1,155 @@
+services:
+  discovery-server:
+    build: ./discovery-server
+    networks:
+      - microservice-net
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+  mysql-db:
+    image: mysql:8.0
+    networks:
+      - microservice-net
+    ports:
+          - "3306:3306"
+    environment:
+      - MYSQL_DATABASE=redplanet
+      - MYSQL_ROOT_PASSWORD=miracle
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # Verifies connection and query capability
+      test: [ "CMD-SHELL", "mysqladmin ping -h localhost -u root -pmiracle || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # Critical: Gives MySQL time to initialize its internal files
+      start_period: 30s
+  mongo-db:
+    image: mongo:latest
+    container_name: mongo-db
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "root"
+      MONGO_INITDB_ROOT_PASSWORD: "miracle"
+      MONGO_INITDB_DATABASE: "redplanet"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - microservice-net
+    healthcheck:
+      test: [ "CMD", "mongosh", "--username", "root", "--password", "miracle", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')" ]
+#      interval: 10s
+      timeout: 5s
+#      retries: 5
+
+  identity-service:
+    build: ./identity-service
+    ports:
+      - "8081:8081"
+    networks:
+      - microservice-net
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      mysql-db: # <--- ADD THIS
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-db:3306/redplanet?createDatabaseIfNotExist=true"
+      SPRING_DATASOURCE_USERNAME: "root"
+      SPRING_DATASOURCE_PASSWORD: "miracle"
+      SPRING_JPA_DATABASE_PLATFORM: "org.hibernate.dialect.MySQLDialect"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+    healthcheck:
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/actuator/health" ]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    networks:
+      - microservice-net
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      identity-service:
+        condition: service_started
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+    healthcheck:
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health" ]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+
+  order-service:
+    build: ./order-service
+    networks:
+      - microservice-net
+    ports:
+      - "8082:8082"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      api-gateway:
+        condition: service_started
+      mysql-db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-db:3306/redplanet?createDatabaseIfNotExist=true"
+      SPRING_DATASOURCE_USERNAME: "root"
+      SPRING_DATASOURCE_PASSWORD: "miracle"
+      SPRING_JPA_DATABASE_PLATFORM: "org.hibernate.dialect.MySQLDialect"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+
+  product-service:
+    build: ./product-service
+    networks:
+      - microservice-net
+    ports:
+      - "8083:8083"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      mongo-db: # <--- ADD THIS
+        condition: service_healthy
+      api-gateway:
+        condition: service_started
+    environment:
+      SERVER_PORT: 8083
+      SPRING_MONGODB_URI: "mongodb://root:miracle@mongo-db:27017/redplanet?authSource=admin"
+#      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      eureka.client.serviceUrl.defaultZone: "http://discovery-server:8761/eureka/"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+
+
+
+#  inventory-service:
+#    build: ./inventory-service
+#    networks:
+#      - microservice-net
+#    depends_on:
+#      discovery-server:
+#        condition: service_healthy
+#      mongo-db: # <--- ADD THIS
+#        condition: service_healthy
+#    environment:
+#      SPRING_DATASOURCE__MONGODB_URI: "mongodb://mongodb:27017/redplanet?authSource=admin"
+#      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+
+volumes:
+  db_data:
+  mongo_data:
+networks:
+  microservice-net:
+    driver: bridge
