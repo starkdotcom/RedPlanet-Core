@@ -1,7 +1,6 @@
 services:
   discovery-server:
     build: ./discovery-server
-    image: ${DOCKERHUB_USERNAME:-local}/discovery-server:${IMAGE_TAG:-latest}
     networks:
       - microservice-net
     ports:
@@ -52,7 +51,6 @@ services:
 
   identity-service:
     build: ./identity-service
-    image: ${DOCKERHUB_USERNAME:-local}/discovery-server:${IMAGE_TAG:-latest}
     ports:
       - "8081:8081"
     networks:
@@ -76,7 +74,6 @@ services:
 
   api-gateway:
     build: ./api-gateway
-    image: ${DOCKERHUB_USERNAME:-local}/discovery-server:${IMAGE_TAG:-latest}
     ports:
       - "8080:8080"
     networks:
@@ -96,7 +93,6 @@ services:
 
   order-service:
     build: ./order-service
-    image: ${DOCKERHUB_USERNAME:-local}/discovery-server:${IMAGE_TAG:-latest}
     networks:
       - microservice-net
     ports:
@@ -117,7 +113,6 @@ services:
 
   product-service:
     build: ./product-service
-    image: ${DOCKERHUB_USERNAME:-local}/discovery-server:${IMAGE_TAG:-latest}
     networks:
       - microservice-net
     ports:
